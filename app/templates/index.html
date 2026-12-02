@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvoMind — автономный ИИ-агент по эволюционной биологии</title>
+<style>
+  :root{--bg:#0b1512;--panel:#12231d;--acc:#37d39a;--acc2:#8fd14f;--txt:#e6f2ec;--mut:#8aa79c}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;flex-direction:column}
+  header{padding:18px 28px;background:linear-gradient(90deg,#0f2c22,#123a2c);border-bottom:1px solid #1e4636;display:flex;align-items:center;gap:14px}
+  .dna{font-size:30px}
+  h1{margin:0;font-size:22px;letter-spacing:.5px}
+  h1 span{color:var(--acc)}
+  .tag{color:var(--mut);font-size:13px;margin-top:2px}
+  main{flex:1;display:flex;max-width:1100px;width:100%;margin:0 auto;padding:20px;gap:20px}
+  #chat{flex:1;display:flex;flex-direction:column;background:var(--panel);border:1px solid #1e4636;border-radius:14px;overflow:hidden}
+  #log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+  .msg{max-width:92%;padding:12px 16px;border-radius:12px;line-height:1.55;font-size:14.5px;white-space:normal}
+  .user{align-self:flex-end;background:#1c4a38;border:1px solid #2c6b50}
+  .bot{align-self:flex-start;background:#0f1f19;border:1px solid #234a3a}
+  .bot h2{font-size:15px;color:var(--acc2);margin:12px 0 6px}
+  .bot a{color:var(--acc)}
+  .bot code{background:#0a1512;padding:1px 5px;border-radius:4px;font-size:12.5px}
+  .sys{align-self:center;color:var(--mut);font-size:12.5px;font-style:italic}
+  form{display:flex;gap:10px;padding:14px;border-top:1px solid #1e4636;background:#0e1c17}
+  input[type=text]{flex:1;background:#0a1512;border:1px solid #2c6b50;color:var(--txt);padding:12px 14px;border-radius:10px;font-size:14.5px;outline:none}
+  input[type=text]:focus{border-color:var(--acc)}
+  button{background:var(--acc);border:none;color:#04150d;font-weight:700;padding:12px 18px;border-radius:10px;cursor:pointer;font-size:14px}
+  button:hover{filter:brightness(1.1)}
+  button.ghost{background:transparent;border:1px solid var(--acc);color:var(--acc)}
+  aside{width:250px;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--panel);border:1px solid #1e4636;border-radius:14px;padding:16px}
+  .card h3{margin:0 0 10px;font-size:14px;color:var(--acc2)}
+  .stat{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);padding:3px 0}
+  .stat b{color:var(--txt)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:12px;background:#0a1512;border:1px solid #2c6b50;color:var(--acc);padding:5px 9px;border-radius:20px;cursor:pointer}
+  .chip:hover{background:#123a2c}
+  .typing{display:inline-block}
+  .typing:after{content:'…';animation:dots 1s steps(3) infinite}
+  @keyframes dots{0%{content:''}50%{content:'..'}100%{content:'…'}}
+  footer{text-align:center;color:#41614f;font-size:12px;padding:10px}
+  @media(max-width:860px){main{flex-direction:column}aside{width:100%;flex-direction:row;flex-wrap:wrap}.card{flex:1}}
+</style>
+</head>
+<body>
+<header>
+  <div class="dna">🧬</div>
+  <div>
+    <h1>Evo<span>Mind</span></h1>
+    <div class="tag">Автономный ИИ-агент · эволюционная биология · генетика · молекулярная биология · абиогенез · филогенетика</div>
+  </div>
+</header>
+
+<main>
+  <section id="chat">
+    <div id="log">
+      <div class="msg bot">
+        Привет! Я <b>EvoMind</b> — исследовательский агент на базе LLM с доступом к живым научным базам:
+        <b>NCBI</b>, <b>PubMed/EuropePMC</b>, <b>Nature/Science (DOI)</b>, <b>PDB/UniProt</b>, <b>Ensembl</b>,
+        <b>Reactome</b>, <b>TreeBASE</b>, <b>OpenStax</b>.<br><br>
+        Спросите про эволюцию признаков, механизмы генов и белков, гипотезы абиогенеза или попросите
+        построить филогенетическую схему. Можно также запустить мою автономную исследовательскую сессию.
+      </div>
+    </div>
+    <form id="qform" autocomplete="off">
+      <input type="text" id="q" placeholder="Например: Каково молекулярное доказательство общего происхождения птиц и динозавров?" required>
+      <button type="submit">Спросить</button>
+      <button type="button" id="explore" class="ghost">🔬 Авто-исследование</button>
+    </form>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h3>База знаний агента</h3>
+      <div class="stat"><span>Запрошено записей</span><b id="st-cache">{{ snapshot.stats.cached_requests }}</b></div>
+      <div class="stat"><span>Знаний накоплено</span><b id="st-find">{{ snapshot.stats.knowledge_items }}</b></div>
+      <div id="st-src"></div>
+    </div>
+    <div class="card">
+      <h3>Быстрые темы</h3>
+      <div class="chips">
+        <span class="chip">Как произошёл глаз с точки зрения эволюции?</span>
+        <span class="chip">Гипотезы абиогенеза: гидротермальные источники против первичного бульона</span>
+        <span class="chip">Структура GFP 1EMA и её эволюция</span>
+        <span class="chip">Филогенетическое родство птиц и крокодилов</span>
+        <span class="chip">Роль Hox-генов в кембрийском взрыве</span>
+        <span class="chip">Цитохром c как молекулярные часы</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Источники данных</h3>
+      <div class="chips">
+        <span class="chip" style="cursor:default">NCBI</span><span class="chip" style="cursor:default">PubMed</span>
+        <span class="chip" style="cursor:default">Nature</span><span class="chip" style="cursor:default">Science</span>
+        <span class="chip" style="cursor:default">PDB</span><span class="chip" style="cursor:default">UniProt</span>
+        <span class="chip" style="cursor:default">Ensembl</span><span class="chip" style="cursor:default">Reactome</span>
+        <span class="chip" style="cursor:default">TreeBASE</span><span class="chip" style="cursor:default">OpenStax</span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>EvoMind v1.0 · autonomous research agent · данные предоставляются первоисточниками без гарантий</footer>
+
+<script>
+const log = document.getElementById('log');
+function add(cls, html){ const d=document.createElement('div'); d.className='msg '+cls; d.innerHTML=html; log.appendChild(d); log.scrollTop=log.scrollHeight; return d;}
+async function refreshStats(s){
+  if(!s){ const r=await fetch('/api/stats'); s=await r.json(); }
+  document.getElementById('st-cache').textContent=s.stats.cached_requests;
+  document.getElementById('st-find').textContent=s.stats.knowledge_items;
+  const src=s.stats.by_source||{}; let h='';
+  for(const k in src) h+=`<div class="stat"><span>${k}</span><b>${src[k]}</b></div>`;
+  document.getElementById('st-src').innerHTML=h;
+}
+refreshStats();
+
+document.getElementById('qform').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const q=document.getElementById('q').value.trim(); if(!q) return;
+  add('user', q.replace(/</g,'&lt;')); document.getElementById('q').value='';
+  const t=add('bot','<span class="typing">EvoMind анализирует научные базы</span>');
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+    const d=await r.json();
+    t.innerHTML=d.html || ('Ошибка: '+(d.error||'неизвестная'));
+  }catch(err){ t.innerHTML='Сбой соединения: '+err; }
+  log.scrollTop=log.scrollHeight; refreshStats();
+});
+
+document.getElementById('explore').addEventListener('click', async ()=>{
+  const t=add('sys','🔬 Агент запустил автономную исследовательскую сессию…');
+  const r=await fetch('/api/explore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:3})});
+  const d=await r.json();
+  t.textContent='✅ Сессия завершена: '+(d.log||[]).join(' | ');
+  refreshStats();
+});
+
+document.querySelectorAll('.chips .chip').forEach(c=>{
+  if(c.textContent.length>30) c.addEventListener('click',()=>{document.getElementById('q').value=c.textContent;document.getElementById('qform').requestSubmit?.() ?? document.getElementById('q').focus();});
+});
+</script>
+</body>
+</html>
