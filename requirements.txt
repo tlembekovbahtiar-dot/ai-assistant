@@ -1,3 +1,5 @@
 flask>=3.0
 openai>=1.30
 certifi>=2024.2.2
+markdown>=3.5
+requests>=2.31
