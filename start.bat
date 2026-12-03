@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-REM === EvoMind - запуск ИИ-помощника на Windows ===
+REM === TyrtamAI - запуск ИИ-помощника на Windows ===
 cd /d "%~dp0"
 
 set PY=
@@ -25,11 +25,11 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [2/3] Zapusk servera EvoMind...
+echo [2/3] Zapusk servera TyrtamAI...
 start "" http://localhost:8000
 
 echo ================================================
-echo   EvoMind zapushchen! Otkroyte v brauzere:
+echo   TyrtamAI zapushchen! Otkroyte v brauzere:
 echo   http://localhost:8000
 echo   ETO OKNO DERSHITE OTKRYTYM vsyo vremya raboty.
 echo   Ctrl+C - ostanovit'.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EvoMind — автономный ИИ-агент по эволюционной биологии</title>
+<title>TyrtamAI — автономный ИИ-агент по эволюционной биологии</title>
 <style>
   :root{--bg:#0b1512;--panel:#12231d;--acc:#37d39a;--acc2:#8fd14f;--txt:#e6f2ec;--mut:#8aa79c}
   *{box-sizing:border-box}
@@ -57,7 +57,7 @@
   <section id="chat">
     <div id="log">
       <div class="msg bot">
-        Привет! Я <b>EvoMind</b> — исследовательский агент на базе LLM с доступом к живым научным базам:
+        Привет! Я <b>TyrtamAI</b> — исследовательский агент на базе LLM с доступом к живым научным базам:
         <b>NCBI</b>, <b>PubMed/EuropePMC</b>, <b>Nature/Science (DOI)</b>, <b>PDB/UniProt</b>, <b>Ensembl</b>,
         <b>Reactome</b>, <b>TreeBASE</b>, <b>OpenStax</b>.<br><br>
         Спросите про эволюцию признаков, механизмы генов и белков, гипотезы абиогенеза или попросите
@@ -102,7 +102,7 @@
   </aside>
 </main>
 
-<footer>EvoMind v1.0 · autonomous research agent · данные предоставляются первоисточниками без гарантий</footer>
+<footer>TyrtamAI v1.0 · autonomous research agent · данные предоставляются первоисточниками без гарантий</footer>
 
 <script>
 const log = document.getElementById('log');
@@ -121,7 +121,7 @@ document.getElementById('qform').addEventListener('submit', async e=>{
   e.preventDefault();
   const q=document.getElementById('q').value.trim(); if(!q) return;
   add('user', q.replace(/</g,'&lt;')); document.getElementById('q').value='';
-  const t=add('bot','<span class="typing">EvoMind анализирует научные базы</span>');
+  const t=add('bot','<span class="typing">TyrtamAI анализирует научные базы</span>');
   try{
     const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
     const d=await r.json();

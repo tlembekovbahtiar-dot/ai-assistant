@@ -1,4 +1,4 @@
-"""EvoMind — веб-интерфейс (Flask).
+"""TyrtamAI — веб-интерфейс (Flask).
 
 Запуск:  python -m app.server   (порт 8000)
 Эндпоинты:
@@ -10,13 +10,16 @@
 """
 from __future__ import annotations
 
-import markdown as md_lib  # optional
+try:
+    import markdown as md_lib  # опционально
+except ImportError:
+    md_lib = None
 from flask import Flask, jsonify, render_template, request
 
-from evomind.agent import EvoMindAgent
+from tyrtamai.agent import TyrtamAIAgent
 
 app = Flask(__name__)
-agent = EvoMindAgent()
+agent = TyrtamAIAgent()
 
 
 def to_html(text: str) -> str:

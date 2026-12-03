@@ -1,4 +1,4 @@
-"""EvoMind — клиент научных баз данных.
+"""TyrtamAI — клиент научных баз данных.
 
 Обёртки над открытыми API:
   * NCBI Entrez (PubMed, nuccore/gene/protein) — генетика, геномы, белки
@@ -91,21 +91,131 @@ GLOSSARY_RU_EN: dict[str, str] = {
     "старени": "aging evolution",
     "отбор": "natural selection",
     "дрейф": "genetic drift",
+    # биохимия и молекулярная биология (расширено v0.4)
+    "гликирован": "glycation Maillard reaction",
+    "гликацион": "glycation Maillard reaction",
+    "пептид": "peptide",
+    "аминокислот": "amino acids",
+    "карбоксиметил": "carboxymethyl-lysine CML",
+    "пентозидин": "pentosidine glycation crosslink",
+    "кросслинк": "protein cross-linking AGEs",
+    "поперечн связ": "protein cross-linking",
+    "окислител": "oxidative stress",
+    "воспалени": "inflammation",
+    "диабет": "diabetes mellitus",
+    "инсулин": "insulin signaling evolution",
+    "липид": "lipids",
+    "мембран": "cell membrane",
+    "рецептор": "receptor",
+    "сигнальн каскад": "signal transduction",
+    "киназ": "kinase",
+    "фосфорилирован": "phosphorylation",
+    "убиквитин": "ubiquitin proteasome",
+    "протеасом": "proteasome",
+    "апоптоз": "apoptosis",
+    "автофаг": "autophagy",
+    "иммун": "immune system evolution",
+    "антител": "antibodies immunoglobulins",
+    "антиген": "antigen",
+    "микробиом": "microbiome evolution",
+    "вирус": "virus evolution",
+    "бактери": "bacteria evolution",
+    "архея": "archaea phylogeny",
+    "эукариот": "eukaryotes evolution",
+    "прокариот": "prokaryotes evolution",
+    "анаэробн": "anaerobic metabolism",
+    "аэробн": "aerobic respiration mitochondria",
+    "кребс": "citric acid cycle Krebs cycle",
+    "атф": "ATP synthase",
+    "электроно транспортн": "electron transport chain",
+    "гемоцианин": "hemocyanin",
+    "миоглобин": "myoglobin",
+    "меланин": "melanin evolution",
+    "серотонин": "serotonin evolution",
+    "дофамин": "dopamine",
+    "гистамин": "histamine",
+    "нейромедиатор": "neurotransmitter evolution",
 }
+
+# Точные многословные соответствия — проверяются раньше корневых
+PHRASE_GLOSSAR: dict[str, str] = {
+    "конечные продукты гликирования": "advanced glycation end products AGEs",
+    "конечные продукты гликации": "advanced glycation end products AGEs",
+    "продукты гликирования": "glycation end products",
+    "продукты гликации": "glycation end products",
+    "реакция майяра": "Maillard reaction nonenzymatic glycation",
+    "окислительный стресс": "oxidative stress",
+    "активные формы кислорода": "reactive oxygen species ROS",
+    "свободные радикалы": "free radicals oxidative damage",
+    "клеточное дыхание": "cellular respiration mitochondria",
+    "цикл трикарбоновых кислот": "citric acid cycle Krebs cycle",
+    "электрон-транспортная цепь": "electron transport chain",
+    "электрон транспортная цепь": "electron transport chain",
+    "синтез белка": "protein translation ribosome",
+    "программируемая гибель клеток": "programmed cell death apoptosis",
+    "горизонтальный перенос генов": "horizontal gene transfer",
+    "молекулярные часы": "molecular clock evolution",
+    "общий предок": "last universal common ancestor LUCA",
+}
+
+_MT_CACHE: dict[str, str] = {}
+
+
+def _http_json(url: str, params: Optional[dict] = None) -> Any:
+    """Простой GET без кеша (для служебных запросов типа машинного перевода)."""
+    if params:
+        url = url + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": settings.user_agent})
+    with urllib.request.urlopen(req, timeout=settings.request_timeout, context=_SSL_CTX) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _machine_translate_ru_en(text: str) -> str:
+    """Бесплатный машинный перевод RU→EN (MyMemory API, без ключа).
+    Используется как запасной вариант, когда глоссарий ничего не распознал."""
+    key = text.strip().lower()
+    if key in _MT_CACHE:
+        return _MT_CACHE[key]
+    result = ""
+    try:
+        data = _http_json(
+            "https://api.mymemory.translated.net/get",
+            {"q": text[:480], "langpair": "ru|en", "de": settings.contact_email},
+        )
+        cand = (data.get("responseData") or {}).get("translatedText") or ""
+        if cand and cand.lower() != key and "MYMEMORY WARNING" not in cand.upper():
+            result = cand
+    except Exception:
+        result = ""
+    _MT_CACHE[key] = result
+    return result
 
 
 def translate_query(text: str) -> str:
-    """Грубый RU→EN перевод через глоссарий: подставляем англоязычные термины."""
+    """RU→EN перевод запроса: точные фразы → корни глоссария → латиница
+    из самого вопроса → (если пусто) машинный перевод бесплатным API."""
     low = text.lower()
     hits: list[str] = []
+    remainder = low
+    for phrase, en in PHRASE_GLOSSAR.items():
+        if phrase in remainder and en not in hits:
+            hits.append(en)
+            remainder = remainder.replace(phrase, " ")
     for ru, en in GLOSSARY_RU_EN.items():
-        if ru in low and en not in hits:
+        if ru in remainder and en not in hits:
             hits.append(en)
     latin = re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", text)
     for w in latin:
         if w not in hits:
             hits.append(w)
-    return " ".join(hits[:10]) or text
+    joined = " ".join(hits[:10]).strip()
+    if joined:
+        return joined
+    if re.search(r"[А-Яа-яЁё]", text):  # чисто русский нераспознанный запрос
+        mt = _machine_translate_ru_en(text)
+        if mt:
+            return mt
+    return text
 
 
 # --------------------------------------------------------------------------
@@ -464,6 +574,82 @@ class SciClient:
             )
         if out:
             self.remember("OpenStax", "textbook", match, out)
+        return out
+
+    # ------------------------------------------------- энциклопедический поиск
+    def _wiki_get(self, lang: str, params: dict) -> Any:
+        url = f"https://{lang}.wikipedia.org/w/api.php?" + urllib.parse.urlencode(params)
+        req = urllib.request.Request(url, headers={"User-Agent": settings.api_user_agent})
+        try:
+            with urllib.request.urlopen(req, timeout=settings.request_timeout,
+                                        context=_SSL_CTX) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except Exception:
+            return {}
+
+    def duckduckgo_define(self, query: str) -> list[dict]:
+        """Энциклопедические определения по любому термину (бесплатно, без ключей):
+        1) DuckDuckGo Instant Answer API; 2) Википедия API (ru + en).
+        Используется как «умный запасной вариант», когда научные базы молчат."""
+        out: list[dict] = []
+        candidates = {query.strip()}
+        tr = translate_query(query)
+        if tr and tr != query:
+            candidates.add(tr)
+
+        # 1) DuckDuckGo Instant Answers
+        for q in candidates:
+            url = ("https://api.duckduckgo.com/?q=" + urllib.parse.quote(q[:200])
+                   + "&format=json&no_html=1")
+            req = urllib.request.Request(url, headers={"User-Agent": settings.api_user_agent})
+            data: Any = {}
+            try:
+                with urllib.request.urlopen(req, timeout=settings.request_timeout,
+                                            context=_SSL_CTX) as r:
+                    data = json.loads(r.read().decode("utf-8", "replace"))
+            except Exception:
+                data = {}
+            if isinstance(data, dict):
+                abstract = data.get("AbstractText") or ""
+                if abstract:
+                    out.append({"title": data.get("Heading") or q,
+                                "extract": abstract,
+                                "source": data.get("AbstractSource") or "Wikipedia",
+                                "url": data.get("AbstractURL") or ""})
+                    break
+                for t in (data.get("Topics") or [])[:2]:
+                    txt = t.get("Text") or ""
+                    if txt:
+                        out.append({"title": q, "extract": txt,
+                                    "source": "DuckDuckGo", "url": t.get("FirstURL", "")})
+                if out:
+                    break
+
+        # 2) Википедия напрямую (ru и en) — поиск + первый абзац статьи
+        if not out:
+            for lang, q in (("ru", query), ("en", tr or query)):
+                found = self._wiki_get(lang, {"action": "query", "format": "json",
+                                              "list": "search", "srsearch": q[:200],
+                                              "srlimit": 1, "srprop": ""})
+                hits = found.get("query", {}).get("search", []) if isinstance(found, dict) else []
+                if not hits:
+                    continue
+                title = hits[0].get("title", "")
+                page = self._wiki_get(lang, {"action": "query", "format": "json",
+                                             "prop": "extracts", "explaintext": 1,
+                                             "exintro": 1, "redirects": 1, "titles": title})
+                extract = ""
+                for p in (page.get("query", {}).get("pages", {}) or {}).values():
+                    extract = p.get("extract", "")
+                if extract:
+                    out.append({"title": title, "extract": extract[:1500],
+                                "source": f"Wikipedia ({lang})",
+                                "url": f"https://{lang}.wikipedia.org/wiki/"
+                                       + urllib.parse.quote(title.replace(" ", "_"))})
+                    break
+
+        if out:
+            self.remember("Encyclopedia", "definition", query, out[:1])
         return out
 
 

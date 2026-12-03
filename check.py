@@ -16,14 +16,14 @@ try:
     s.bind(("127.0.0.1", 8000))
     print("[OK] Порт 8000 свободен")
 except OSError:
-    print("[ВНИМАНИЕ] Порт 8000 уже занят (возможно, EvoMind уже запущен в другом окне!)")
+    print("[ВНИМАНИЕ] Порт 8000 уже занят (возможно, TyrtamAI уже запущен в другом окне!)")
 finally:
     s.close()
 
 # 3. Сервер вообще поднимается?
 try:
     from app.server import app
-    print("[OK] Код EvoMind загружается без ошибок")
+    print("[OK] Код TyrtamAI загружается без ошибок")
 except Exception as e:
     print("[ОШИБКА] Не удалось загрузить сервер:", e)
 

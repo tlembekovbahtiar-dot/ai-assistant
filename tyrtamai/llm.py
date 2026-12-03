@@ -1,4 +1,4 @@
-"""EvoMind — LLM-бэкенд.
+"""TyrtamAI — LLM-бэкенд.
 
 Если задан OPENAI_API_KEY (или совместимый шлюз через OPENAI_BASE_URL) —
 агент работает как полноценный function-calling агент на большой модели.
@@ -13,9 +13,10 @@ import re
 from typing import Any, Optional
 
 from .config import settings
+from .databases import client
 
 
-SYSTEM_PROMPT = """Ты — EvoMind, автономный ИИ-агент — эксперт по эволюционной биологии,
+SYSTEM_PROMPT = """Ты — TyrtamAI, автономный ИИ-агент — эксперт по эволюционной биологии,
 генетике, молекулярной биологии, абиогенезу и филогенетике.
 
 Правила:
@@ -64,6 +65,11 @@ TOOLS: list[dict] = [
         "name": "ensembl_gene", "description": "Геномная локализация гена (Ensembl)",
         "parameters": {"type": "object", "properties": {
             "symbol": {"type": "string"}}, "required": ["symbol"]}}},
+    {"type": "function", "function": {
+        "name": "duckduckgo_define",
+        "description": "Энциклопедическое определение термина (Википедия/DuckDuckGo, бесплатно, понимает русские термины). Применяйте для вопросов «что такое X».",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string"}}, "required": ["query"]}}},
 ]
 
 
@@ -115,7 +121,7 @@ def llm_answer(question: str, dispatch, history: Optional[list] = None) -> Optio
                 })
         return messages[-1].get("content") or None
     except Exception as e:
-        print(f"[EvoMind] LLM сбой ({e}), переключаюсь на автономный планировщик…")
+        print(f"[TyrtamAI] LLM сбой ({e}), переключаюсь на автономный планировщик…")
         return None
 
 
@@ -191,6 +197,7 @@ def extract_terms(question: str) -> list[str]:
 
 def autonomous_plan(question: str, db) -> list[tuple[str, dict]]:
     """Планировщик агента: решает, какие базы опросить."""
+    q0 = question.lower()
     intents = classify(question)
     terms = extract_terms(question)
     steps: list[tuple[str, dict]] = []
@@ -201,6 +208,10 @@ def autonomous_plan(question: str, db) -> list[tuple[str, dict]]:
 
     short_symbols = [t for t in terms if re.fullmatch(r"[A-Z][A-Za-z0-9\-]{1,9}", t) and t != t.lower()]
     core_query = terms[-1] if terms else question
+
+    # энциклопедическое определение — полезно для «что такое X» и биохимии
+    if any(w in q0 for w in ["гликир", "гликац", "гипотез", "теори", "что такое", "что является"]):
+        steps.append(("duckduckgo_define", {"query": question[:160]}))
 
     # публикации — приоритетные шаги (всегда идут первыми)
     paper_steps: list[tuple[str, dict]] = []
@@ -222,6 +233,7 @@ def autonomous_plan(question: str, db) -> list[tuple[str, dict]]:
     if "pathways" in intents:
         other.append(("pathway_search", {"query": core_query[:80]}))
     if "learning" in intents:
+        other.append(("duckduckgo_define", {"query": question[:160]}))
         other.append(("openstax_books", {"match": "biology"}))
     if "phylogeny" in intents:
         other.append(("treebase_lookup", {"query": core_query[:60]}))
@@ -247,8 +259,8 @@ def species_hint(question: str) -> str:
 
 def render_answer(question: str, results: list[tuple[str, dict, Any]]) -> str:
     """Сборщик научного ответа из данных баз (автономный режим)."""
-    lines = [f"**EvoMind** (автономный режим, живые данные научных баз)", "", f"Вопрос: {question}", ""]
-    papers, genes, proteins, structs, paths, books, tb = [], [], [], [], [], [], []
+    lines = [f"**TyrtamAI** (автономный режим, живые данные научных баз)", "", f"Вопрос: {question}", ""]
+    papers, genes, proteins, structs, paths, books, tb, defs = [], [], [], [], [], [], [], []
     errors = []
     for tool, args, data in results:
         if isinstance(data, dict) and data.get("error"):
@@ -268,6 +280,17 @@ def render_answer(question: str, results: list[tuple[str, dict, Any]]) -> str:
             books.extend(data if isinstance(data, list) else [])
         elif tool == "treebase_lookup":
             tb.append(data)
+        elif tool == "duckduckgo_define":
+            defs.extend(data if isinstance(data, list) else [])
+
+    if defs:
+        lines.append("## Определение (энциклопедический источник)")
+        for d in defs[:2]:
+            src_name = d.get("source") or "Wikipedia"
+            lines.append(f"**{d.get('title', '')}** — {d.get('extract', '')}")
+            if d.get("url"):
+                lines.append(f"_Источник: {src_name}: {d['url']}_")
+            lines.append("")
 
     if genes:
         lines.append("## Гены и геномы")
@@ -346,9 +369,18 @@ def render_answer(question: str, results: list[tuple[str, dict, Any]]) -> str:
                      + "; ".join(f"{t}: {e[:60]}" for t, e in errors[:3]) + "_")
 
     if len(lines) <= 4:
-        lines.append("По этому вопросу живые данные не найдены. Уточните формулировку "
-                     "(например, название гена, белка или тему эволюции).")
+        fallback = client.duckduckgo_define(question)
+        if fallback:
+            lines.append("## Определение (энциклопедический источник)")
+            for d in fallback[:2]:
+                lines.append(f"**{d.get('title', '')}** — {d.get('extract', '')}")
+                if d.get("url"):
+                    lines.append(f"_Источник: {d.get('source','Wikipedia')}: {d['url']}_")
+            lines.append("")
+        else:
+            lines.append("По этому вопросу живые данные не найдены. Уточните формулировку "
+                         "(например, название гена, белка или тему эволюции).")
 
-    lines += ["", "---", "_EvoMind: ответы построены на актуальных записях NCBI, Europe PMC, "
+    lines += ["", "---", "_TyrtamAI: ответы построены на актуальных записях NCBI, Europe PMC, "
               "UniProt, RCSB PDB, Ensembl, Reactome, OpenAlex/Crossref, OpenStax._"]
     return "\n".join(lines)

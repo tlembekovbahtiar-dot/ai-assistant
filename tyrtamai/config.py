@@ -1,4 +1,4 @@
-"""EvoMind — конфигурация агента.
+"""TyrtamAI — конфигурация агента.
 
 Все настройки читаются из переменных окружения (см. .env.example).
 Агент работает без внешних ключей: LLM-бэкенд определяется автоматически,
@@ -19,7 +19,7 @@ class Settings:
     # --- LLM-бэкенд -----------------------------------------------------
     openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY"))
     openai_base_url: str = field(default_factory=lambda: _env("OPENAI_BASE_URL", "https://api.openai.com/v1"))
-    model: str = field(default_factory=lambda: _env("EVOMIND_MODEL", "gpt-4o-mini"))
+    model: str = field(default_factory=lambda: _env("TYRTAMAI_MODEL", "gpt-4o-mini"))
 
     # --- GitHub (для пуша и зеркала БД) ----------------------------------
     github_token: str = field(default_factory=lambda: _env("GITHUB_TOKEN"))
@@ -42,13 +42,16 @@ class Settings:
     nature_mirror_base: str = "https://www.nature.com/articles"  # ссылки на статьи Nature/Science идут через DOI/CrossRef/OpenAlex
 
     # --- Хранилище -------------------------------------------------------
-    db_path: str = field(default_factory=lambda: _env("EVOMIND_DB", "data/evomind.db"))
-    log_path: str = field(default_factory=lambda: _env("EVOMIND_LOG", "data/agent.log"))
+    db_path: str = field(default_factory=lambda: _env("TYRTAMAI_DB", "data/tyrtamai.db"))
+    log_path: str = field(default_factory=lambda: _env("TYRTAMAI_LOG", "data/agent.log"))
 
     # --- Поведение агента -------------------------------------------------
-    max_steps: int = field(default_factory=lambda: int(_env("EVOMIND_MAX_STEPS", "8")))
+    max_steps: int = field(default_factory=lambda: int(_env("TYRTAMAI_MAX_STEPS", "8")))
     request_timeout: int = 25
-    user_agent: str = "EvoMind/1.0 (autonomous research assistant; contact: tlembekovbahtiar-dot)"
+    user_agent: str = "TyrtamAI/1.0 (autonomous research assistant; contact: tlembekovbahtiar-dot)"
+    api_user_agent: str = _env("TYRTAMAI_UA",
+        "TyrtamAIBot/1.0 (https://github.com/tlembekovbahtiar-dot/ai-assistant; research agent)")
+    contact_email: str = _env("TYRTAMAI_CONTACT", "tyrtamai.agent@gmail.com")
 
     def llm_available(self) -> bool:
         return bool(self.openai_api_key)

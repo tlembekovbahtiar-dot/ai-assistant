@@ -1,21 +1,21 @@
-"""EvoMind — CLI автономного агента.
+"""TyrtamAI — CLI автономного агента.
 
 Использование:
-  python -m evomind.cli ask "Как эволюционировал глаз?"
-  python -m evomind.cli explore --n 3
-  python -m evomind.cli knowledge > KNOWLEDGE.md
-  python -m evomind.cli chat          # интерактивный режим
+  python -m tyrtamai.cli ask "Как эволюционировал глаз?"
+  python -m tyrtamai.cli explore --n 3
+  python -m tyrtamai.cli knowledge > KNOWLEDGE.md
+  python -m tyrtamai.cli chat          # интерактивный режим
 """
 from __future__ import annotations
 
 import argparse
 import sys
 
-from evomind.agent import EvoMindAgent
+from tyrtamai.agent import TyrtamAIAgent
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(prog="evomind", description="EvoMind — автономный ИИ-агент по эволюционной биологии")
+    ap = argparse.ArgumentParser(prog="tyrtamai", description="TyrtamAI — автономный ИИ-агент по эволюционной биологии")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_ask = sub.add_parser("ask", help="задать вопрос агенту")
@@ -29,7 +29,7 @@ def main() -> int:
     sub.add_parser("chat", help="интерактивный режим")
 
     a = ap.parse_args()
-    agent = EvoMindAgent()
+    agent = TyrtamAIAgent()
 
     if a.cmd == "ask":
         print(agent.ask(" ".join(a.question)))
@@ -42,7 +42,7 @@ def main() -> int:
     elif a.cmd == "stats":
         print(agent.snapshot())
     elif a.cmd == "chat":
-        print("EvoMind online. 'exit' — выход.")
+        print("TyrtamAI online. 'exit' — выход.")
         while True:
             try:
                 q = input("\nВы: ").strip()

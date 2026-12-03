@@ -1,4 +1,4 @@
-"""EvoMind — ядро автономного агента.
+"""TyrtamAI — ядро автономного агента.
 
 Цикл: восприятие вопроса → план (LLM function-calling или эвристический
 планировщик) → действие (запросы к научным БД) → память (SQLite + Markdown)
@@ -33,7 +33,7 @@ TOPICS = [
 ]
 
 
-class EvoMindAgent:
+class TyrtamAIAgent:
     def __init__(self, db_path: Optional[str] = None):
         path = db_path or settings.db_path
         if path != ":memory:":
@@ -93,7 +93,7 @@ class EvoMindAgent:
         ts = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         fname = os.path.join(self.memory_dir, f"{ts}.md")
         with open(fname, "w", encoding="utf-8") as f:
-            f.write(f"# EvoMind session\n\n- time: {ts}\n- mode: {mode}\n"
+            f.write(f"# TyrtamAI session\n\n- time: {ts}\n- mode: {mode}\n"
                     f"- plan: {json.dumps([p[0] for p in plan], ensure_ascii=False)}\n\n"
                     f"## Question\n\n{question}\n\n## Answer\n\n{answer}\n")
 
@@ -102,7 +102,7 @@ class EvoMindAgent:
         rows = self.db.conn.execute(
             "SELECT ts, source, kind, query, payload FROM findings ORDER BY id DESC LIMIT 500"
         ).fetchall()
-        out = ["# EvoMind knowledge base", "",
+        out = ["# TyrtamAI knowledge base", "",
                f"_Обновлено: {dt.datetime.now().isoformat(timespec='seconds')}. "
                f"Записей: {len(rows)}._", ""]
         cur = None
